@@ -57,10 +57,13 @@ device() { timeout 30 "$adb" -s "$serial" "$@"; }
 accel=off
 if [[ -r /dev/kvm && -w /dev/kvm ]] && "$emu" -accel-check >/dev/null 2>&1; then
   accel=on
+else
+  # Recent emulator releases require explicit opt-in for software CPU emulation.
+  export ANDROID_I_WANT_MY_TCG=yes
 fi
 printf 'head=%s API=36 image=default/x86_64-r02 emulator=37.3.10 acceleration=%s\n' \
   "${SMOKE_HEAD_SHA:-unknown}" "$accel" | tee "$report/environment.txt"
-"$emu" -avd nox-smoke -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim \
+"$emu" -avd nox-smoke -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -no-metrics \
   -gpu swiftshader_indirect -accel "$accel" > "$RUNNER_TEMP/nox-emulator.log" 2>&1 &
 emulator_pid=$!
 emulator_verified=0
