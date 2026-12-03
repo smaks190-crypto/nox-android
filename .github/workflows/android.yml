@@ -62,3 +62,40 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk.sha256
           if-no-files-found: error
           retention-days: 7
+      - name: Hash the signed emulator test pair
+        working-directory: app/build/outputs/apk
+        run: sha256sum debug/app-debug.apk androidTest/debug/app-debug-androidTest.apk > smoke.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nox-emulator-inputs
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            app/build/outputs/apk/smoke.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  emulator-smoke:
+    name: Emulator smoke (API 36)
+    needs: preview
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: nox-emulator-inputs
+          path: ${{ runner.temp }}/nox-smoke-apks
+      - name: Install, show MAIN and run both Compose tests
+        env:
+          SMOKE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: ci/emulator-smoke.sh "$RUNNER_TEMP/nox-smoke-apks" "$RUNNER_TEMP/nox-smoke-report"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: nox-emulator-smoke-report
+          path: ${{ runner.temp }}/nox-smoke-report/
+          if-no-files-found: warn
+          retention-days: 7
