@@ -91,15 +91,7 @@ jobs:
       - name: Install, show MAIN and run both Compose tests
         env:
           SMOKE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        shell: bash
-        run: |
-          smoke=("$PWD/ci/emulator-smoke.sh" "$RUNNER_TEMP/nox-smoke-apks" "$RUNNER_TEMP/nox-smoke-report")
-          if [[ -c /dev/kvm && ! -w /dev/kvm ]] && getent group kvm >/dev/null; then
-            # Use the hosted VM's existing KVM group for this step only.
-            sudo --preserve-env=RUNNER_TEMP,SMOKE_HEAD_SHA -u "$(id -un)" -g kvm -- "${smoke[@]}"
-          else
-            "${smoke[@]}"
-          fi
+        run: ci/emulator-smoke.sh "$RUNNER_TEMP/nox-smoke-apks" "$RUNNER_TEMP/nox-smoke-report"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
