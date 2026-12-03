@@ -94,10 +94,18 @@ done
    $(device shell getprop ro.boot.qemu | tr -d '\r') == 1 ]]
 [[ $(device shell getprop ro.build.version.sdk | tr -d '\r') == 36 ]]
 emulator_verified=1
-echo "Android boot completed. Installing the preview APK."
-DEVICE_TIMEOUT=120 device install "$input/debug/app-debug.apk" | tee "$report/installation.txt"
+echo "Android boot completed. Transferring the preview APK."
+DEVICE_TIMEOUT=120 device push -Z "$input/debug/app-debug.apk" /data/local/tmp/nox-preview.apk
+echo "Installing the preview APK."
+DEVICE_TIMEOUT=180 device shell pm install /data/local/tmp/nox-preview.apk |
+  tr -d '\r' | tee "$report/installation.txt"
+grep -Fxq 'Success' "$report/installation.txt"
+echo "Transferring the instrumentation APK."
+DEVICE_TIMEOUT=120 device push -Z "$input/androidTest/debug/app-debug-androidTest.apk" /data/local/tmp/nox-instrumentation.apk
 echo "Installing the instrumentation APK."
-DEVICE_TIMEOUT=120 device install -t "$input/androidTest/debug/app-debug-androidTest.apk" | tee -a "$report/installation.txt"
+DEVICE_TIMEOUT=180 device shell pm install -t /data/local/tmp/nox-instrumentation.apk |
+  tr -d '\r' | tee "$report/test-installation.txt"
+grep -Fxq 'Success' "$report/test-installation.txt"
 device shell pm path "$app" | tee -a "$report/installation.txt"
 echo "Launching the installed MAIN Activity."
 DEVICE_TIMEOUT=90 device shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
