@@ -13,6 +13,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -93,8 +94,14 @@ class GemmaChat(context: Context) : ChatModel {
                 }
             )
             active.createConversation(config).use { conversation ->
-                conversation.sendMessageAsync(prompt, maxOutputToken = 512).collect { message ->
-                    for (piece in message.contents.contents.filterIsInstance<Content.Text>()) emit(piece.text)
+                try {
+                    conversation.sendMessageAsync(prompt, maxOutputToken = 512).collect { message ->
+                        for (piece in message.contents.contents.filterIsInstance<Content.Text>()) emit(piece.text)
+                    }
+                } catch (cancelled: CancellationException) {
+                    // LiteRT-LM 0.18.1 closes the Flow without cancelling native generation.
+                    runCatching { conversation.cancelProcess() }
+                    throw cancelled
                 }
             }
         }
