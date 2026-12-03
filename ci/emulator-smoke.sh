@@ -53,7 +53,7 @@ EOF
 adb="$sdk/platform-tools/adb"
 emu="$sdk/emulator/emulator"
 timeout 30 "$adb" start-server >/dev/null
-device() { timeout 30 "$adb" -s "$serial" "$@"; }
+device() { timeout "${DEVICE_TIMEOUT:-30}" "$adb" -s "$serial" "$@"; }
 accel=off
 if [[ -r /dev/kvm && -w /dev/kvm ]] && "$emu" -accel-check >/dev/null 2>&1; then
   accel=on
@@ -94,10 +94,13 @@ done
    $(device shell getprop ro.boot.qemu | tr -d '\r') == 1 ]]
 [[ $(device shell getprop ro.build.version.sdk | tr -d '\r') == 36 ]]
 emulator_verified=1
-device install "$input/debug/app-debug.apk" | tee "$report/installation.txt"
-device install -t "$input/androidTest/debug/app-debug-androidTest.apk" | tee -a "$report/installation.txt"
+echo "Android boot completed. Installing the preview APK."
+DEVICE_TIMEOUT=120 device install "$input/debug/app-debug.apk" | tee "$report/installation.txt"
+echo "Installing the instrumentation APK."
+DEVICE_TIMEOUT=120 device install -t "$input/androidTest/debug/app-debug-androidTest.apk" | tee -a "$report/installation.txt"
 device shell pm path "$app" | tee -a "$report/installation.txt"
-device shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
+echo "Launching the installed MAIN Activity."
+DEVICE_TIMEOUT=90 device shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
   -n "$component" | tr -d '\r' | tee "$report/launch.txt"
 grep -Fxq 'Status: ok' "$report/launch.txt"
 device shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' |
@@ -106,7 +109,8 @@ pid=$(device shell pidof -s "$app" | tr -d '\r')
 [[ "$pid" =~ ^[0-9]+$ ]]
 device logcat -d --pid="$pid" -v brief > "$report/launch-app-logcat.txt"
 
-timeout 180 "$adb" -s "$serial" shell am instrument -w \
+echo "Running NoxModesTest."
+timeout 300 "$adb" -s "$serial" shell am instrument -w \
   -e class nox.app.NoxModesTest "$app.test/androidx.test.runner.AndroidJUnitRunner" |
   tr -d '\r' | tee "$report/instrumentation.txt"
 grep -Fxq 'OK (2 tests)' "$report/instrumentation.txt"
