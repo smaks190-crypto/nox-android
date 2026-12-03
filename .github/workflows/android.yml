@@ -97,8 +97,9 @@ jobs:
           if [[ -c /dev/kvm && ! -w /dev/kvm ]] && getent group kvm >/dev/null && sudo -n true; then
             # Open KVM as the runner user with the hosted VM's existing group.
             # setpriv drops root before the repository script starts.
-            sudo -n --preserve-env=RUNNER_TEMP,SMOKE_HEAD_SHA setpriv \
-              --reuid "$(id -u)" --regid "$(getent group kvm | cut -d: -f3)" --init-groups -- "${smoke[@]}"
+            sudo -n setpriv --reset-env \
+              --reuid "$(id -u)" --regid "$(getent group kvm | cut -d: -f3)" --init-groups -- \
+              env RUNNER_TEMP="$RUNNER_TEMP" SMOKE_HEAD_SHA="$SMOKE_HEAD_SHA" "${smoke[@]}"
           else
             "${smoke[@]}"
           fi
