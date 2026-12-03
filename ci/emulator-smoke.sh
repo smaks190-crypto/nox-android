@@ -118,7 +118,7 @@ pid=$(device shell pidof -s "$app" | tr -d '\r')
 device logcat -d --pid="$pid" -v brief > "$report/launch-app-logcat.txt"
 
 echo "Running NoxModesTest."
-timeout 300 "$adb" -s "$serial" shell am instrument -w \
+timeout 300 "$adb" -s "$serial" shell am instrument -w -r \
   -e class nox.app.NoxModesTest "$app.test/androidx.test.runner.AndroidJUnitRunner" |
   tr -d '\r' | tee "$report/instrumentation.txt"
 grep -Fxq 'OK (2 tests)' "$report/instrumentation.txt"
