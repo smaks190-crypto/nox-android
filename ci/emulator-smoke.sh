@@ -10,10 +10,10 @@ sdk=${RUNNER_TEMP:?this script is for a disposable GitHub runner}/nox-smoke-sdk
 downloads="$RUNNER_TEMP/nox-smoke-downloads"
 export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
 export ANDROID_AVD_HOME="$RUNNER_TEMP/nox-smoke-avd"
-export ADB_SERVER_SOCKET=tcp:127.0.0.1:5037
+export ADB_SERVER_SOCKET=tcp:localhost:5037
 mkdir -p "$sdk" "$downloads" "$ANDROID_AVD_HOME/nox-smoke.avd" "$report"
 report=$(realpath "$report")
-(cd "$input" && sha256sum --check smoke.sha256) | tee "$report/apk-sha256.txt"
+(cd "$input" && cat smoke.sha256 && sha256sum --check smoke.sha256) | tee "$report/apk-sha256.txt"
 
 download() {
   local url=$1 checksum=$2 destination=$3
@@ -87,7 +87,8 @@ until [[ $(device shell getprop sys.boot_completed 2>/dev/null | tr -d '\r') == 
   sleep 5
 done
 # Every install, launch and test is restricted to this verified runner emulator.
-[[ $(device shell getprop ro.kernel.qemu | tr -d '\r') == 1 ]]
+[[ $(device shell getprop ro.kernel.qemu | tr -d '\r') == 1 ||
+   $(device shell getprop ro.boot.qemu | tr -d '\r') == 1 ]]
 [[ $(device shell getprop ro.build.version.sdk | tr -d '\r') == 36 ]]
 emulator_verified=1
 device install "$input/debug/app-debug.apk" | tee "$report/installation.txt"
